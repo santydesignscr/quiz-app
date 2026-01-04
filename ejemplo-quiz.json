@@ -1,0 +1,64 @@
+[
+  {
+    "pregunta_id": 1,
+    "tipo": "unica",
+    "enunciado": "¿Cuál es la capital de Francia?",
+    "opciones": [
+      {"opcion_id": "a", "texto": "Londres"},
+      {"opcion_id": "b", "texto": "París"},
+      {"opcion_id": "c", "texto": "Madrid"},
+      {"opcion_id": "d", "texto": "Roma"}
+    ],
+    "respuesta_correcta": ["b"],
+    "retroalimentacion": "París es la capital de Francia y una de las ciudades más importantes de Europa."
+  },
+  {
+    "pregunta_id": 2,
+    "tipo": "multiple",
+    "enunciado": "¿Cuáles de los siguientes son lenguajes de programación?",
+    "opciones": [
+      {"opcion_id": "a", "texto": "Python"},
+      {"opcion_id": "b", "texto": "HTML"},
+      {"opcion_id": "c", "texto": "JavaScript"},
+      {"opcion_id": "d", "texto": "CSS"}
+    ],
+    "respuesta_correcta": ["a", "c"],
+    "retroalimentacion": "Python y JavaScript son lenguajes de programación. HTML y CSS son lenguajes de marcado y estilos respectivamente."
+  },
+  {
+    "pregunta_id": 3,
+    "tipo": "escrita",
+    "enunciado": "¿Cuál es el resultado de 15 + 27?",
+    "respuesta_correcta": ["42"],
+    "retroalimentacion": "15 + 27 = 42"
+  },
+  {
+    "pregunta_id": 4,
+    "tipo": "asociar",
+    "enunciado": "Asocia cada país con su capital",
+    "asociaciones": [
+      {"lado_izquierdo": "España", "lado_derecho": "Madrid"},
+      {"lado_izquierdo": "Italia", "lado_derecho": "Roma"},
+      {"lado_izquierdo": "Alemania", "lado_derecho": "Berlín"}
+    ],
+    "respuesta_correcta": [
+      {"left": 0, "right": 0},
+      {"left": 1, "right": 1},
+      {"left": 2, "right": 2}
+    ],
+    "retroalimentacion": "España-Madrid, Italia-Roma, Alemania-Berlín"
+  },
+  {
+    "pregunta_id": 5,
+    "tipo": "unica",
+    "enunciado": "¿En qué año llegó el hombre a la Luna?",
+    "opciones": [
+      {"opcion_id": "a", "texto": "1965"},
+      {"opcion_id": "b", "texto": "1969"},
+      {"opcion_id": "c", "texto": "1972"},
+      {"opcion_id": "d", "texto": "1975"}
+    ],
+    "respuesta_correcta": ["b"],
+    "retroalimentacion": "El 20 de julio de 1969, Neil Armstrong fue el primer humano en pisar la Luna."
+  }
+]

@@ -1,0 +1,403 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Quiz en Línea</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://unpkg.com/lucide@latest"></script>
+    <style>
+        .drag-over {
+            border-color: #3b82f6;
+            background-color: #dbeafe;
+        }
+        .association-item {
+            cursor: pointer;
+            transition: all 0.2s;
+            position: relative;
+        }
+        .association-item:hover:not(.matched) {
+            transform: scale(1.05);
+            box-shadow: 0 4px 6px rgba(0, 0, 0, 0.1);
+        }
+        .association-item.selected {
+            border-color: #3b82f6;
+            background-color: #dbeafe;
+            box-shadow: 0 0 0 3px rgba(59, 130, 246, 0.3);
+        }
+        .association-item.matched {
+            border-color: #10b981;
+            background-color: #d1fae5;
+        }
+        .association-container {
+            position: relative;
+        }
+        .connection-svg {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            pointer-events: none;
+            z-index: 1;
+        }
+        .connection-line {
+            stroke: #10b981;
+            stroke-width: 3;
+            fill: none;
+            stroke-linecap: round;
+        }
+        .connection-circle {
+            fill: #10b981;
+        }
+        .modal-overlay {
+            background-color: rgba(0, 0, 0, 0.5);
+            backdrop-filter: blur(2px);
+        }
+        .modal-content {
+            max-height: 85vh;
+            overflow-y: auto;
+        }
+    </style>
+</head>
+<body class="bg-gray-100 min-h-screen">
+    <!-- Contenedor Principal -->
+    <div class="container mx-auto px-4 py-8 max-w-4xl">
+        <h1 class="text-4xl font-bold text-center mb-8 text-blue-600 flex items-center justify-center gap-2">
+            <i data-lucide="book-open" class="w-10 h-10"></i> Quiz en Línea
+        </h1>
+
+        <!-- Vista: Importar Quiz -->
+        <div id="importView" class="bg-white rounded-lg shadow-lg p-6 mb-6">
+            <div class="flex items-center justify-between mb-4">
+                <h2 class="text-2xl font-semibold">Importar Quiz</h2>
+                <button onclick="openExampleModal()" 
+                    class="bg-gray-100 hover:bg-gray-200 text-gray-700 px-4 py-2 rounded-lg flex items-center gap-2 transition">
+                    <i data-lucide="help-circle" class="w-4 h-4"></i> Ver Ejemplo y Guía
+                </button>
+            </div>
+            <div class="mb-4">
+                <label class="block text-gray-700 mb-2">Nombre del Quiz:</label>
+                <input type="text" id="quizName" placeholder="Ej: Quiz de Historia" 
+                    class="w-full px-4 py-2 border rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500">
+            </div>
+            <div class="mb-4">
+                <label class="block text-gray-700 mb-2">Pega el JSON del quiz aquí:</label>
+                <textarea id="jsonInput" rows="10" placeholder='[{"pregunta_id": 1, "tipo": "unica", ...}]'
+                    class="w-full px-4 py-2 border rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 font-mono text-sm"></textarea>
+            </div>
+            <button onclick="importQuiz()" 
+                class="w-full bg-blue-500 hover:bg-blue-600 text-white font-semibold py-3 rounded-lg transition duration-200">
+                <i data-lucide="save" class="inline-block w-4 h-4 mr-1"></i> Guardar Quiz
+            </button>
+        </div>
+
+        <!-- Vista: Generar Quiz con IA -->
+        <div id="aiGenerateView" class="bg-white rounded-lg shadow-lg p-6 mb-6">
+            <h2 class="text-2xl font-semibold mb-4 flex items-center"><i data-lucide="brain-circuit" class="inline-block w-6 h-6 mr-2"></i> Generar Quiz con IA</h2>
+            
+            <div class="mb-4 bg-yellow-50 border-l-4 border-yellow-400 p-4">
+                <p class="text-sm text-gray-700 flex items-start gap-2">
+                    <i data-lucide="lightbulb" class="w-4 h-4 mt-0.5 flex-shrink-0 text-yellow-600"></i>
+                    <span><strong>Tip:</strong> Pega el texto de tu práctica y la IA generará automáticamente el quiz.</span>
+                </p>
+            </div>
+
+            <div class="mb-4">
+                <label class="block text-gray-700 mb-2">Nombre del Quiz:</label>
+                <input type="text" id="aiQuizName" placeholder="Ej: Quiz de Biología" 
+                    class="w-full px-4 py-2 border rounded-lg focus:outline-none focus:ring-2 focus:ring-purple-500">
+            </div>
+            
+            <div class="mb-4">
+                <label class="block text-gray-700 mb-2">Pega el texto de tu práctica aquí:</label>
+                <textarea id="practiceText" rows="12" placeholder="Pega aquí el contenido de tu práctica, examen..."
+                    class="w-full px-4 py-2 border rounded-lg focus:outline-none focus:ring-2 focus:ring-purple-500"></textarea>
+            </div>
+            
+            <button onclick="generateQuizWithAI()" id="generateBtn"
+                class="w-full bg-purple-500 hover:bg-purple-600 text-white font-semibold py-3 rounded-lg transition duration-200 flex items-center justify-center gap-2">
+                <i data-lucide="sparkles" class="w-5 h-5"></i> Generar Quiz con IA
+            </button>
+            
+            <div id="aiStatus" class="mt-4 hidden">
+                <div class="bg-blue-50 border border-blue-200 rounded-lg p-4">
+                    <div class="flex items-center">
+                        <div class="animate-spin rounded-full h-5 w-5 border-b-2 border-blue-500 mr-3"></div>
+                        <span class="text-blue-700">Generando quiz con IA... esto puede tomar unos segundos</span>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Vista: Lista de Quiz -->
+        <div id="quizListView" class="bg-white rounded-lg shadow-lg p-6 mb-6">
+            <h2 class="text-2xl font-semibold mb-4">Mis Quiz</h2>
+            <div id="quizList" class="space-y-3"></div>
+            <p id="noQuizMessage" class="text-gray-500 text-center py-8 hidden">
+                No hay quiz guardados. Importa uno arriba.
+            </p>
+        </div>
+
+        <!-- Vista: Previsualizar/Editar Quiz -->
+        <div id="previewView" class="bg-white rounded-lg shadow-lg p-6 mb-6 hidden">
+            <div class="flex justify-between items-center mb-6">
+                <h2 id="previewQuizTitle" class="text-2xl font-semibold">Previsualizar Quiz</h2>
+                <button onclick="closePreview()" 
+                    class="bg-gray-500 hover:bg-gray-600 text-white px-4 py-2 rounded-lg flex items-center gap-1">
+                    <i data-lucide="arrow-left" class="w-4 h-4"></i> Volver
+                </button>
+            </div>
+
+            <div class="mb-6">
+                <div class="flex items-center justify-between mb-4">
+                    <div>
+                        <span id="previewQuizBadge" class="inline-block px-3 py-1 rounded-full text-sm font-semibold"></span>
+                        <span id="previewQuestionCount" class="ml-3 text-gray-600"></span>
+                    </div>
+                    <button onclick="toggleEditMode()" id="editToggleBtn"
+                        class="bg-blue-500 hover:bg-blue-600 text-white px-4 py-2 rounded-lg">
+                        <i data-lucide="pencil" class="inline-block w-4 h-4 mr-1"></i> Editar JSON
+                    </button>
+                </div>
+            </div>
+
+            <!-- Modo Vista -->
+            <div id="viewMode">
+                <div id="previewQuestions" class="space-y-4 max-h-96 overflow-y-auto"></div>
+            </div>
+
+            <!-- Modo Edición -->
+            <div id="editMode" class="hidden">
+                <div class="mb-4">
+                    <label class="block text-gray-700 mb-2 font-semibold">Editar JSON del Quiz:</label>
+                    <textarea id="editJsonInput" rows="15"
+                        class="w-full px-4 py-2 border rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 font-mono text-sm"></textarea>
+                </div>
+                <div class="flex gap-3">
+                    <button onclick="saveEditedQuiz()" 
+                        class="flex-1 bg-green-500 hover:bg-green-600 text-white font-semibold py-3 rounded-lg">
+                        <i data-lucide="save" class="inline-block w-4 h-4 mr-1"></i> Guardar Cambios
+                    </button>
+                    <button onclick="cancelEdit()" 
+                        class="flex-1 bg-gray-500 hover:bg-gray-600 text-white font-semibold py-3 rounded-lg flex items-center justify-center gap-2">
+                        <i data-lucide="x" class="w-4 h-4"></i> Cancelar
+                    </button>
+                </div>
+            </div>
+        </div>
+
+        <!-- Vista: Realizar Quiz -->
+        <div id="quizView" class="bg-white rounded-lg shadow-lg p-6 hidden">
+            <div class="flex justify-between items-center mb-6">
+                <h2 id="currentQuizTitle" class="text-2xl font-semibold">Quiz</h2>
+                <button onclick="exitQuiz()" 
+                    class="bg-gray-500 hover:bg-gray-600 text-white px-4 py-2 rounded-lg flex items-center gap-1">
+                    <i data-lucide="arrow-left" class="w-4 h-4"></i> Volver
+                </button>
+            </div>
+            
+            <div class="mb-6 bg-blue-50 p-4 rounded-lg">
+                <div class="flex justify-between text-sm">
+                    <span>Pregunta <span id="currentQuestion">1</span> de <span id="totalQuestions">0</span></span>
+                    <span id="progressText" class="font-semibold"></span>
+                </div>
+                <div class="w-full bg-gray-200 rounded-full h-2 mt-2">
+                    <div id="progressBar" class="bg-blue-500 h-2 rounded-full transition-all duration-300" style="width: 0%"></div>
+                </div>
+            </div>
+
+            <div id="questionContainer"></div>
+
+            <div class="mt-6 flex gap-3">
+                <button onclick="previousQuestion()" id="prevBtn"
+                    class="flex-1 bg-gray-500 hover:bg-gray-600 text-white font-semibold py-3 rounded-lg disabled:opacity-50 disabled:cursor-not-allowed flex items-center justify-center gap-2">
+                    <i data-lucide="arrow-left" class="w-4 h-4"></i> Anterior
+                </button>
+                <button onclick="nextQuestion()" id="nextBtn"
+                    class="flex-1 bg-blue-500 hover:bg-blue-600 text-white font-semibold py-3 rounded-lg flex items-center justify-center gap-2">
+                    Siguiente <i data-lucide="arrow-right" class="w-4 h-4"></i>
+                </button>
+                <button onclick="submitQuiz()" id="submitBtn"
+                    class="flex-1 bg-green-500 hover:bg-green-600 text-white font-semibold py-3 rounded-lg hidden">
+                    <i data-lucide="check-circle" class="inline-block w-4 h-4 mr-1"></i> Finalizar
+                </button>
+            </div>
+        </div>
+
+        <!-- Vista: Resultados -->
+        <div id="resultsView" class="bg-white rounded-lg shadow-lg p-6 hidden">
+            <h2 class="text-2xl font-semibold mb-6 text-center flex items-center justify-center"><i data-lucide="bar-chart-3" class="inline-block w-6 h-6 mr-2"></i> Resultados del Quiz</h2>
+            
+            <div class="bg-gradient-to-r from-blue-50 to-purple-50 p-6 rounded-lg mb-6 text-center">
+                <div class="text-5xl font-bold text-blue-600 mb-2" id="scorePercentage">0%</div>
+                <div class="text-xl mb-2">
+                    <span id="scoreCorrect">0</span> correctas de <span id="scoreTotal">0</span>
+                </div>
+                <div id="scoreMessage" class="text-lg font-semibold"></div>
+            </div>
+
+            <div id="detailedResults" class="space-y-4 mb-6"></div>
+
+            <div class="flex gap-3">
+                <button onclick="retakeQuiz()" 
+                    class="flex-1 bg-blue-500 hover:bg-blue-600 text-white font-semibold py-3 rounded-lg flex items-center justify-center gap-2">
+                    <i data-lucide="rotate-cw" class="w-4 h-4"></i> Repetir Quiz
+                </button>
+                <button onclick="exitQuiz()" 
+                    class="flex-1 bg-gray-500 hover:bg-gray-600 text-white font-semibold py-3 rounded-lg flex items-center justify-center gap-2">
+                    <i data-lucide="arrow-left" class="w-4 h-4"></i> Volver al Inicio
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Modal: Ejemplo y Guía de JSON -->
+    <div id="exampleModal" class="fixed inset-0 modal-overlay hidden flex items-center justify-center z-50" onclick="closeExampleModal()">
+        <div class="bg-white rounded-lg shadow-2xl max-w-4xl w-full mx-4 modal-content" onclick="event.stopPropagation()">
+            <div class="bg-gradient-to-r from-blue-500 to-purple-500 text-white p-6 rounded-t-lg">
+                <div class="flex items-center justify-between">
+                    <h3 class="text-2xl font-bold flex items-center gap-2">
+                        <i data-lucide="book-open" class="w-6 h-6"></i> Guía de Formato JSON
+                    </h3>
+                    <button onclick="closeExampleModal()" class="hover:bg-white/20 p-2 rounded-lg transition">
+                        <i data-lucide="x" class="w-6 h-6"></i>
+                    </button>
+                </div>
+            </div>
+            
+            <div class="p-6 space-y-6">
+                <!-- Instrucciones -->
+                <div class="bg-blue-50 border-l-4 border-blue-500 p-4 rounded">
+                    <h4 class="font-bold text-lg mb-2 flex items-center gap-2">
+                        <i data-lucide="info" class="w-5 h-5 text-blue-600"></i> Instrucciones
+                    </h4>
+                    <ul class="space-y-2 text-sm text-gray-700">
+                        <li class="flex items-start gap-2">
+                            <i data-lucide="check" class="w-4 h-4 mt-0.5 text-green-600 flex-shrink-0"></i>
+                            <span>El quiz debe ser un <strong>array de objetos JSON</strong> que empiece con <code class="bg-gray-200 px-1 rounded">[</code> y termine con <code class="bg-gray-200 px-1 rounded">]</code></span>
+                        </li>
+                        <li class="flex items-start gap-2">
+                            <i data-lucide="check" class="w-4 h-4 mt-0.5 text-green-600 flex-shrink-0"></i>
+                            <span>Cada pregunta debe tener: <code class="bg-gray-200 px-1 rounded">pregunta_id</code>, <code class="bg-gray-200 px-1 rounded">tipo</code>, <code class="bg-gray-200 px-1 rounded">enunciado</code>, <code class="bg-gray-200 px-1 rounded">respuesta_correcta</code></span>
+                        </li>
+                        <li class="flex items-start gap-2">
+                            <i data-lucide="check" class="w-4 h-4 mt-0.5 text-green-600 flex-shrink-0"></i>
+                            <span>Tipos disponibles: <code class="bg-gray-200 px-1 rounded">unica</code>, <code class="bg-gray-200 px-1 rounded">multiple</code>, <code class="bg-gray-200 px-1 rounded">escrita</code>, <code class="bg-gray-200 px-1 rounded">asociar</code></span>
+                        </li>
+                        <li class="flex items-start gap-2">
+                            <i data-lucide="check" class="w-4 h-4 mt-0.5 text-green-600 flex-shrink-0"></i>
+                            <span>La <code class="bg-gray-200 px-1 rounded">retroalimentacion</code> es opcional pero recomendada</span>
+                        </li>
+                    </ul>
+                </div>
+
+                <!-- Tipos de Preguntas -->
+                <div>
+                    <h4 class="font-bold text-lg mb-3 flex items-center gap-2">
+                        <i data-lucide="list" class="w-5 h-5 text-purple-600"></i> Tipos de Preguntas
+                    </h4>
+                    <div class="grid grid-cols-2 gap-3">
+                        <div class="bg-green-50 border border-green-200 p-3 rounded">
+                            <strong class="text-green-700">Selección Única:</strong>
+                            <p class="text-sm text-gray-600">Una sola respuesta correcta</p>
+                        </div>
+                        <div class="bg-blue-50 border border-blue-200 p-3 rounded">
+                            <strong class="text-blue-700">Selección Múltiple:</strong>
+                            <p class="text-sm text-gray-600">Múltiples respuestas correctas</p>
+                        </div>
+                        <div class="bg-yellow-50 border border-yellow-200 p-3 rounded">
+                            <strong class="text-yellow-700">Respuesta Escrita:</strong>
+                            <p class="text-sm text-gray-600">Texto libre</p>
+                        </div>
+                        <div class="bg-purple-50 border border-purple-200 p-3 rounded">
+                            <strong class="text-purple-700">Asociación:</strong>
+                            <p class="text-sm text-gray-600">Emparejar elementos</p>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Ejemplo de JSON -->
+                <div>
+                    <div class="flex items-center justify-between mb-2">
+                        <h4 class="font-bold text-lg flex items-center gap-2">
+                            <i data-lucide="code" class="w-5 h-5 text-gray-600"></i> Ejemplo Completo
+                        </h4>
+                        <button onclick="copyExampleToClipboard()" 
+                            class="bg-blue-500 hover:bg-blue-600 text-white px-3 py-1 rounded text-sm flex items-center gap-1">
+                            <i data-lucide="copy" class="w-4 h-4"></i> Copiar
+                        </button>
+                    </div>
+                    <pre id="exampleJson" class="bg-gray-900 text-green-400 p-4 rounded-lg overflow-x-auto text-xs font-mono max-h-96 overflow-y-auto">[
+  {
+    "pregunta_id": 1,
+    "tipo": "unica",
+    "enunciado": "¿Cuál es la capital de Francia?",
+    "opciones": [
+      {"opcion_id": "a", "texto": "Londres"},
+      {"opcion_id": "b", "texto": "París"},
+      {"opcion_id": "c", "texto": "Madrid"}
+    ],
+    "respuesta_correcta": ["b"],
+    "retroalimentacion": "París es la capital y ciudad más poblada de Francia."
+  },
+  {
+    "pregunta_id": 2,
+    "tipo": "multiple",
+    "enunciado": "¿Cuáles son lenguajes de programación?",
+    "opciones": [
+      {"opcion_id": "a", "texto": "Python"},
+      {"opcion_id": "b", "texto": "JavaScript"},
+      {"opcion_id": "c", "texto": "HTML"}
+    ],
+    "respuesta_correcta": ["a", "b"],
+    "retroalimentacion": "Python y JavaScript son lenguajes de programación. HTML es un lenguaje de marcado."
+  },
+  {
+    "pregunta_id": 3,
+    "tipo": "escrita",
+    "enunciado": "¿Cuánto es 2 + 2?",
+    "respuesta_correcta": ["4", "cuatro"],
+    "retroalimentacion": "La suma de 2 + 2 es igual a 4."
+  },
+  {
+    "pregunta_id": 4,
+    "tipo": "asociar",
+    "enunciado": "Asocia cada país con su capital",
+    "asociaciones": [
+      {"lado_izquierdo": "España", "lado_derecho": "Madrid"},
+      {"lado_izquierdo": "Francia", "lado_derecho": "París"},
+      {"lado_izquierdo": "Italia", "lado_derecho": "Roma"}
+    ],
+    "respuesta_correcta": [
+      {"left": 0, "right": 0},
+      {"left": 1, "right": 1},
+      {"left": 2, "right": 2}
+    ],
+    "retroalimentacion": "Capitales correctas: España-Madrid, Francia-París, Italia-Roma."
+  }
+]</pre>
+                </div>
+
+                <!-- Botón para usar ejemplo -->
+                <div class="flex gap-3">
+                    <button onclick="useExampleJson()" 
+                        class="flex-1 bg-green-500 hover:bg-green-600 text-white font-semibold py-3 rounded-lg flex items-center justify-center gap-2">
+                        <i data-lucide="file-input" class="w-5 h-5"></i> Usar Este Ejemplo
+                    </button>
+                    <button onclick="closeExampleModal()" 
+                        class="flex-1 bg-gray-500 hover:bg-gray-600 text-white font-semibold py-3 rounded-lg flex items-center justify-center gap-2">
+                        <i data-lucide="x" class="w-5 h-5"></i> Cerrar
+                    </button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script src="app.js"></script>
+    <script>
+        // Inicializar iconos de Lucide
+        lucide.createIcons();
+    </script>
+</body>
+</html>
